@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "name": "Chat Custom Quote",
+  "identifier": "chat_custom_quote",
+  "author": "User",
+  "description": "Custom quote card maker with aspect ratio, gallery background, blur, fonts, and dialogue/narration color controls",
+  "permissions": [],
+  "entry_frontend": "index.js"
+}
