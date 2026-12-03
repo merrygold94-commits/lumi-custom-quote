@@ -469,7 +469,6 @@ export function setup(ctx) {
 
     function renderSwatches() {
       swatchGrid.innerHTML = "";
-      // 1. 사용자가 직접 추가한 색상 (우측 상단 × 버튼 + 모바일 롱프레스 삭제 지원)
       customSwatches.forEach((hex, idx) => {
         const wrap = document.createElement("div");
         wrap.style.cssText = "position:relative; width:100%; aspect-ratio:1/1;";
@@ -545,7 +544,6 @@ export function setup(ctx) {
         swatchGrid.appendChild(wrap);
       });
 
-      // 2. 기본 추천 색상 표시
       DEFAULT_SWATCHES.forEach((hex) => {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -1142,6 +1140,7 @@ export function setup(ctx) {
   }
 
   let customFloatBtn = null;
+  let copyFloatBtn = null;
   let lastSelectedText = "";
   let lastCharName = "";
 
@@ -1149,6 +1148,10 @@ export function setup(ctx) {
     if (customFloatBtn) {
       customFloatBtn.remove();
       customFloatBtn = null;
+    }
+    if (copyFloatBtn) {
+      copyFloatBtn.remove();
+      copyFloatBtn = null;
     }
   }
 
@@ -1162,47 +1165,49 @@ export function setup(ctx) {
     btn.type = "button";
     btn.textContent = "✨ 커스텀 발췌";
 
+    const copyBtn = document.createElement("button");
+    copyBtn.id = "spindle-drag-copy-btn";
+    copyBtn.type = "button";
+    copyBtn.textContent = "📋 복사";
+
     const existingBasicBtn = document.getElementById("spindle-drag-quote-btn");
     const topPos = Math.max(12, rect.top - 46);
-    let leftPos = Math.min(
-      window.innerWidth - 135,
-      Math.max(12, rect.left + rect.width / 2 - 60)
+    const baseW = existingBasicBtn ? existingBasicBtn.getBoundingClientRect().width : 0;
+    const customW = 114;
+    const copyW = 72;
+    const gap = 6;
+    const totalW = (baseW > 0 ? baseW + gap : 0) + customW + gap + copyW;
+
+    const groupStart = Math.min(
+      window.innerWidth - totalW - 8,
+      Math.max(8, rect.left + rect.width / 2 - totalW / 2)
     );
 
-    if (existingBasicBtn) {
-      const bRect = existingBasicBtn.getBoundingClientRect();
-      if (bRect.width > 0) {
-        const totalW = bRect.width + 124 + 8;
-        const groupStart = Math.min(
-          window.innerWidth - totalW - 10,
-          Math.max(10, rect.left + rect.width / 2 - totalW / 2)
-        );
-        existingBasicBtn.style.left = `${groupStart}px`;
-        leftPos = groupStart + bRect.width + 8;
-      }
+    let leftPos = groupStart;
+    if (existingBasicBtn && baseW > 0) {
+      existingBasicBtn.style.left = `${groupStart}px`;
+      leftPos = groupStart + baseW + gap;
     }
 
-    btn.setAttribute(
-      "style",
-      [
-        "position: fixed !important",
-        `top: ${topPos}px !important`,
-        `left: ${leftPos}px !important`,
-        "z-index: 2147483646 !important",
-        "background: #e11d48 !important",
-        "color: #ffffff !important",
-        "border: 1px solid rgba(255,255,255,0.28) !important",
-        "border-radius: 999px !important",
-        "padding: 7px 13px !important",
-        "font-size: 13px !important",
-        "font-weight: 700 !important",
-        "box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5) !important",
-        "cursor: pointer !important",
-        "pointer-events: auto !important",
-        "user-select: none !important",
-        "-webkit-user-select: none !important"
-      ].join(";")
-    );
+    const commonStyle = [
+      "position: fixed !important",
+      `top: ${topPos}px !important`,
+      "z-index: 2147483646 !important",
+      "color: #ffffff !important",
+      "border: 1px solid rgba(255,255,255,0.28) !important",
+      "border-radius: 999px !important",
+      "padding: 7px 11px !important",
+      "font-size: 12.5px !important",
+      "font-weight: 700 !important",
+      "box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5) !important",
+      "cursor: pointer !important",
+      "pointer-events: auto !important",
+      "user-select: none !important",
+      "-webkit-user-select: none !important"
+    ].join(";");
+
+    btn.setAttribute("style", `${commonStyle}; left: ${leftPos}px !important; background: #e11d48 !important;`);
+    copyBtn.setAttribute("style", `${commonStyle}; left: ${leftPos + customW + gap}px !important; background: #3f3f46 !important;`);
 
     btn.addEventListener("click", (e) => {
       e.preventDefault();
@@ -1219,8 +1224,38 @@ export function setup(ctx) {
       openCustomQuoteModal(textToUse, charToUse);
     });
 
+    copyBtn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      const textToCopy = lastSelectedText;
+      try {
+        await navigator.clipboard.writeText(textToCopy);
+      } catch (_) {
+        const ta = document.createElement("textarea");
+        ta.value = textToCopy;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      copyBtn.textContent = "✓ 완료";
+      setTimeout(() => {
+        hideCustomFloatingButton();
+        const basicBtn = document.getElementById("spindle-drag-quote-btn");
+        if (basicBtn) basicBtn.remove();
+        try {
+          window.getSelection()?.removeAllRanges();
+        } catch (_) {}
+      }, 650);
+    });
+
     document.documentElement.appendChild(btn);
+    document.documentElement.appendChild(copyBtn);
     customFloatBtn = btn;
+    copyFloatBtn = copyBtn;
   }
 
   let selTimer = null;
