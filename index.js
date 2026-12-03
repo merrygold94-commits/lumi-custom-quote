@@ -1,15 +1,15 @@
 export function setup(ctx) {
-  const SETTINGS_KEY = "spindle_custom_quote_settings_v1";
+  const SETTINGS_KEY = "spindle_custom_quote_settings_v2";
 
   const DEFAULT_SETTINGS = {
-    ratio: "1:1", // "1:1" | "2:3" | "3:4"
-    bgType: "preset", // "preset" | "color" | "image"
+    ratio: "1:1",
+    bgType: "preset",
     bgPreset: "sky_mist",
     bgColor: "#8FA8C8",
-    bgDim: true, // 배경 보정
-    textBlur: false, // 글자 주변 블러
-    fontFamily: "serif", // "serif" | "sans" | "hand"
-    fontSizeStep: 2, // 1: 작게, 2: 보통, 3: 크게, 4: 아주 크게
+    bgDim: true,
+    textBlur: false,
+    fontFamily: "gowun_batang",
+    fontSizeStep: 2,
     dialogueColor: "#111111",
     narrationColor: "#4B4742",
     sourceLabel: "LUMIVERSE"
@@ -20,8 +20,36 @@ export function setup(ctx) {
     { id: "sunset_amber", name: "노을 호박", colors: ["#FF9A2E", "#D9480F"] },
     { id: "midnight_violet", name: "밤의 보라", colors: ["#2B2144", "#5B468A"] },
     { id: "paper_cream", name: "미색 종이", colors: ["#F4EFE6", "#E6DEC8"] },
-    { id: "blush_petal", name: "연분홍 결", colors: ["#F7E1E3", "#E8C5C9"] }
+    { id: "blush_petal", name: "연분홍 결", colors: ["#F7E1E3", "#E8C5C9"] },
+    { id: "charcoal_noir", name: "딥 차콜", colors: ["#1C1B22", "#2D2A38"] }
   ];
+
+  const FONT_OPTIONS = [
+    { id: "gowun_batang", label: "고운바탕 (단아한 소설 명조)", css: '"Gowun Batang", Georgia, serif' },
+    { id: "noto_serif", label: "정통 명조 (묵직한 세리프)", css: '"Noto Serif KR", Georgia, serif' },
+    { id: "gowun_dodum", label: "고운돋움 (따뜻한 감성 고딕)", css: '"Gowun Dodum", sans-serif' },
+    { id: "noto_sans", label: "본고딕 (깔끔한 기본)", css: '"Noto Sans KR", -apple-system, sans-serif' },
+    { id: "nanum_pen", label: "나눔펜스크립트 (자연스러운 손글씨)", css: '"Nanum Pen Script", cursive' },
+    { id: "gamja_flower", label: "감자꽃 (귀여운 손글씨)", css: '"Gamja Flower", cursive' }
+  ];
+
+  const SWATCH_COLORS = [
+    "#FFFFFF", "#F3F4F6", "#FDE68A", "#FECDD3", "#DDD6FE", "#BAE6FD",
+    "#111111", "#374151", "#504B44", "#7F1D1D", "#1E3A8A", "#4C1D95"
+  ];
+
+  // Google Fonts 한글 웹폰트 자동 주입 (Canvas 렌더링 보장)
+  function ensureKoreanFontsLoaded() {
+    if (document.getElementById("spindle-kr-webfonts")) return;
+    const link = document.createElement("link");
+    link.id = "spindle-kr-webfonts";
+    link.rel = "stylesheet";
+    link.href =
+      "https://fonts.googleapis.com/css2?family=Gamja+Flower&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@400;600;700&display=swap";
+    document.head.appendChild(link);
+  }
+
+  ensureKoreanFontsLoaded();
 
   let uploadedBgImage = null;
 
@@ -40,17 +68,13 @@ export function setup(ctx) {
     } catch (_) {}
   }
 
-  function getFontCss(type, sizePx) {
-    if (type === "serif") {
-      return `500 ${sizePx}px "Noto Serif KR", "Batang", "AppleMyungjo", Georgia, serif`;
-    }
-    if (type === "hand") {
-      return `500 ${sizePx}px "Nanum Pen Script", "KyoboHand", "Apple SD Gothic Neo", cursive, sans-serif`;
-    }
-    return `500 ${sizePx}px -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif`;
+  function getFontCss(fontId, sizePx) {
+    const found = FONT_OPTIONS.find((f) => f.id === fontId) || FONT_OPTIONS[0];
+    // 손글씨 계열은 기본 획이 얇아 크기를 약간 키워 가독성 보정
+    const adjustedSize = fontId === "nanum_pen" || fontId === "gamja_flower" ? Math.round(sizePx * 1.24) : sizePx;
+    return `500 ${adjustedSize}px ${found.css}`;
   }
 
-  // 문장을 대사("...")와 지문 토큰으로 분리해 줄바꿈 계산
   function parseStyledLines(ctx, text, maxWidth) {
     const paragraphs = (text || "").split("\n");
     const resultLines = [];
@@ -61,7 +85,6 @@ export function setup(ctx) {
         continue;
       }
 
-      // 따옴표(" ", “ ”) 구간 판별
       const chars = [];
       let inDialogue = false;
       for (let i = 0; i < para.length; i++) {
@@ -97,7 +120,6 @@ export function setup(ctx) {
     return resultLines;
   }
 
-  // 고해상도 커스텀 발췌 카드 렌더링
   function renderCustomCard({ text, charName, settings }) {
     const scale = 2;
     const width = 900;
@@ -141,12 +163,10 @@ export function setup(ctx) {
       c.fillRect(0, 0, width, height);
     }
 
-    // 2. 배경 보정 (가독성 톤 보정 오버레이)
+    // 2. 배경 보정 오버레이
     if (settings.bgDim) {
-      const isLightText =
-        isColorDark(settings.dialogueColor) === false &&
-        isColorDark(settings.narrationColor) === false;
-      c.fillStyle = isLightText ? "rgba(12, 12, 18, 0.36)" : "rgba(255, 255, 255, 0.28)";
+      const isLightText = !isColorDark(settings.dialogueColor) && !isColorDark(settings.narrationColor);
+      c.fillStyle = isLightText ? "rgba(12, 12, 18, 0.38)" : "rgba(255, 255, 255, 0.28)";
       c.fillRect(0, 0, width, height);
     }
 
@@ -163,7 +183,7 @@ export function setup(ctx) {
     c.fillText((settings.sourceLabel || "LUMIVERSE").toUpperCase(), padX, topY);
     c.globalAlpha = 1.0;
 
-    // 4. 본문 폰트 크기 설정
+    // 4. 본문 폰트 설정
     const sizeMap = { 1: 24, 2: 28, 3: 33, 4: 38 };
     const fontSize = sizeMap[settings.fontSizeStep] || 28;
     const lineHeight = Math.round(fontSize * 1.72);
@@ -171,7 +191,6 @@ export function setup(ctx) {
     c.font = getFontCss(settings.fontFamily, fontSize);
     const lines = parseStyledLines(c, text.trim(), maxTextWidth);
 
-    // 텍스트 영역 높이 및 수직 중앙 정렬 보정
     const contentTopMin = topY + 56;
     const contentBottomMax = bottomY - 56;
     const availableH = contentBottomMax - contentTopMin;
@@ -182,7 +201,7 @@ export function setup(ctx) {
       startY = contentTopMin + (availableH - totalTextH) * 0.35;
     }
 
-    // 5. 글자 주변 블러 (텍스트 영역 반투명 글래스 패널)
+    // 5. 글자 주변 블러 (반투명 패널)
     if (settings.textBlur && lines.length > 0) {
       const boxPadX = 28;
       const boxPadY = 24;
@@ -193,13 +212,13 @@ export function setup(ctx) {
 
       const isLightText = !isColorDark(settings.dialogueColor);
       c.save();
-      c.fillStyle = isLightText ? "rgba(18, 18, 26, 0.45)" : "rgba(255, 255, 255, 0.52)";
+      c.fillStyle = isLightText ? "rgba(18, 18, 26, 0.46)" : "rgba(255, 255, 255, 0.54)";
       roundRectPath(c, boxX, boxY, boxW, boxH, 22);
       c.fill();
       c.restore();
     }
 
-    // 6. 대사 / 지문 색상 구분 렌더링
+    // 6. 대사 / 지문 렌더링
     let y = startY;
     for (const line of lines) {
       if (y + lineHeight > contentBottomMax + 10) break;
@@ -250,8 +269,192 @@ export function setup(ctx) {
     const r = parseInt(clean.slice(0, 2), 16);
     const g = parseInt(clean.slice(2, 4), 16);
     const b = parseInt(clean.slice(4, 6), 16);
-    const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-    return luma < 140;
+    return 0.299 * r + 0.587 * g + 0.114 * b < 140;
+  }
+
+  // 안드로이드 기본 컬러피커 검은색 고정 버그를 우회하는 인앱 커스텀 색상 선택기
+  function openInAppColorPicker({ title, initialColor, onSelect }) {
+    const existing = document.getElementById("scq-color-popup");
+    if (existing) existing.remove();
+
+    let currentHex = (initialColor || "#FFFFFF").toUpperCase();
+    if (!currentHex.startsWith("#")) currentHex = "#" + currentHex;
+
+    function hexToRgb(hex) {
+      const c = hex.replace("#", "");
+      if (c.length !== 6) return { r: 255, g: 255, b: 255 };
+      return {
+        r: parseInt(c.slice(0, 2), 16) || 0,
+        g: parseInt(c.slice(2, 4), 16) || 0,
+        b: parseInt(c.slice(4, 6), 16) || 0
+      };
+    }
+
+    function rgbToHex(r, g, b) {
+      const toHex = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0").toUpperCase();
+      return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+    }
+
+    let rgb = hexToRgb(currentHex);
+
+    const overlay = document.createElement("div");
+    overlay.id = "scq-color-popup";
+    overlay.setAttribute(
+      "style",
+      [
+        "position: fixed !important",
+        "inset: 0 !important",
+        "background: rgba(0, 0, 0, 0.72) !important",
+        "z-index: 2147483647 !important",
+        "display: flex !important",
+        "align-items: center !important",
+        "justify-content: center !important",
+        "padding: 20px !important",
+        "box-sizing: border-box !important"
+      ].join(";")
+    );
+
+    overlay.innerHTML = `
+      <div style="
+        width:100%; max-width:330px; background:#232229; border:1px solid rgba(255,255,255,0.15);
+        border-radius:18px; padding:18px; color:#f4f4f5;
+        font-family:-apple-system, BlinkMacSystemFont, sans-serif;
+        display:flex; flex-direction:column; gap:14px;
+        box-shadow:0 20px 44px rgba(0,0,0,0.85);
+      ">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:16px; font-weight:700;">${title}</span>
+          <div id="scq-cp-preview" style="
+            width:32px; height:32px; border-radius:8px; border:2px solid rgba(255,255,255,0.3);
+            background:${currentHex};
+          "></div>
+        </div>
+
+        <!-- 추천 원터치 스와치 팔레트 -->
+        <div style="display:grid; grid-template-columns:repeat(6, 1fr); gap:8px;">
+          ${SWATCH_COLORS.map(
+            (hex) => `
+            <button class="scq-cp-swatch" data-hex="${hex}" type="button" style="
+              width:100%; aspect-ratio:1/1; border-radius:8px; background:${hex};
+              border:2px solid rgba(255,255,255,0.2); cursor:pointer;
+            "></button>
+          `
+          ).join("")}
+        </div>
+
+        <!-- RGB 슬라이더 (밝기 0 고정 문제 없이 자유 조합) -->
+        <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="width:16px; color:#f87171; font-weight:700;">R</span>
+            <input id="scq-cp-r" type="range" min="0" max="255" value="${rgb.r}" style="flex:1; accent-color:#ef4444;" />
+            <span id="scq-cp-rv" style="width:28px; text-align:right;">${rgb.r}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="width:16px; color:#4ade80; font-weight:700;">G</span>
+            <input id="scq-cp-g" type="range" min="0" max="255" value="${rgb.g}" style="flex:1; accent-color:#22c55e;" />
+            <span id="scq-cp-gv" style="width:28px; text-align:right;">${rgb.g}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="width:16px; color:#60a5fa; font-weight:700;">B</span>
+            <input id="scq-cp-b" type="range" min="0" max="255" value="${rgb.b}" style="flex:1; accent-color:#3b82f6;" />
+            <span id="scq-cp-bv" style="width:28px; text-align:right;">${rgb.b}</span>
+          </div>
+        </div>
+
+        <!-- HEX 코드 직접 입력 -->
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:12px; color:#a1a1aa;">HEX</span>
+          <input id="scq-cp-hex" type="text" maxlength="7" value="${currentHex}" style="
+            flex:1; background:#141318; border:1px solid #3f3f46; border-radius:8px;
+            padding:8px 10px; color:#fff; font-family:monospace; font-size:13px;
+          " />
+        </div>
+
+        <div style="display:flex; gap:8px;">
+          <button id="scq-cp-cancel" type="button" style="
+            flex:1; padding:10px 0; border-radius:10px; border:none; background:#3f3f46; color:#fff; font-weight:600; cursor:pointer;
+          ">취소</button>
+          <button id="scq-cp-ok" type="button" style="
+            flex:1; padding:10px 0; border-radius:10px; border:none; background:#e11d48; color:#fff; font-weight:700; cursor:pointer;
+          ">적용</button>
+        </div>
+      </div>
+    `;
+
+    document.documentElement.appendChild(overlay);
+
+    const preview = overlay.querySelector("#scq-cp-preview");
+    const rInput = overlay.querySelector("#scq-cp-r");
+    const gInput = overlay.querySelector("#scq-cp-g");
+    const bInput = overlay.querySelector("#scq-cp-b");
+    const rVal = overlay.querySelector("#scq-cp-rv");
+    const gVal = overlay.querySelector("#scq-cp-gv");
+    const bVal = overlay.querySelector("#scq-cp-bv");
+    const hexInput = overlay.querySelector("#scq-cp-hex");
+
+    function syncFromRgb() {
+      currentHex = rgbToHex(rgb.r, rgb.g, rgb.b);
+      preview.style.background = currentHex;
+      rInput.value = rgb.r;
+      gInput.value = rgb.g;
+      bInput.value = rgb.b;
+      rVal.textContent = rgb.r;
+      gVal.textContent = rgb.g;
+      bVal.textContent = rgb.b;
+      hexInput.value = currentHex;
+    }
+
+    overlay.querySelectorAll(".scq-cp-swatch").forEach((sw) => {
+      sw.addEventListener("click", (e) => {
+        e.stopPropagation();
+        rgb = hexToRgb(sw.dataset.hex);
+        syncFromRgb();
+      });
+    });
+
+    rInput.addEventListener("input", () => {
+      rgb.r = parseInt(rInput.value, 10);
+      syncFromRgb();
+    });
+    gInput.addEventListener("input", () => {
+      rgb.g = parseInt(gInput.value, 10);
+      syncFromRgb();
+    });
+    bInput.addEventListener("input", () => {
+      rgb.b = parseInt(bInput.value, 10);
+      syncFromRgb();
+    });
+
+    hexInput.addEventListener("input", () => {
+      let val = hexInput.value.trim();
+      if (!val.startsWith("#")) val = "#" + val;
+      if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+        rgb = hexToRgb(val);
+        currentHex = val.toUpperCase();
+        preview.style.background = currentHex;
+        rInput.value = rgb.r;
+        gInput.value = rgb.g;
+        bInput.value = rgb.b;
+        rVal.textContent = rgb.r;
+        gVal.textContent = rgb.g;
+        bVal.textContent = rgb.b;
+      }
+    });
+
+    overlay.querySelector("#scq-cp-cancel").addEventListener("click", (e) => {
+      e.stopPropagation();
+      overlay.remove();
+    });
+
+    overlay.querySelector("#scq-cp-ok").addEventListener("click", (e) => {
+      e.stopPropagation();
+      onSelect(currentHex);
+      overlay.remove();
+    });
+
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) overlay.remove();
+    });
   }
 
   function safeCloseModal(modal) {
@@ -264,6 +467,8 @@ export function setup(ctx) {
   function openCustomQuoteModal(selectedText, detectedCharName) {
     const existing = document.getElementById("spindle-custom-quote-modal");
     if (existing) existing.remove();
+
+    ensureKoreanFontsLoaded();
 
     let settings = loadSettings();
     let currentText = selectedText;
@@ -352,7 +557,6 @@ export function setup(ctx) {
         <div style="display:flex; flex-direction:column; gap:10px;">
           <span style="font-size:14px; font-weight:700; color:#fff;">배경</span>
           <div style="display:flex; gap:8px; align-items:center; overflow-x:auto; padding-bottom:2px;">
-            <!-- 갤러리 이미지 업로드 -->
             <label style="
               width:48px; height:48px; flex-shrink:0; border-radius:10px; background:#27272a;
               border:1px solid #3f3f46; display:flex; align-items:center; justify-content:center;
@@ -362,18 +566,13 @@ export function setup(ctx) {
               <input id="scq-bg-file" type="file" accept="image/*" style="display:none;" />
             </label>
 
-            <!-- 단색 컬러 피커 -->
-            <label style="
+            <button id="scq-bg-color-btn" type="button" style="
               width:48px; height:48px; flex-shrink:0; border-radius:10px;
               background: conic-gradient(red, yellow, lime, aqua, blue, magenta, red);
               border:1px solid #3f3f46; display:flex; align-items:center; justify-content:center;
               cursor:pointer; color:#fff; font-weight:700; font-size:18px; text-shadow:0 1px 3px #000;
-            " title="배경 단색 선택">
-              +
-              <input id="scq-bg-color" type="color" value="${settings.bgColor}" style="opacity:0; width:0; height:0; position:absolute;" />
-            </label>
+            " title="배경 단색 선택">+</button>
 
-            <!-- 내장 감성 프리셋 -->
             ${PRESETS.map(
               (p) => `
               <button class="scq-preset-btn" data-preset="${p.id}" type="button" title="${p.name}" style="
@@ -404,9 +603,9 @@ export function setup(ctx) {
             width:100%; background:#27272a; border:1px solid #3f3f46; border-radius:10px;
             padding:11px 12px; color:#f4f4f5; font-size:14px; outline:none;
           ">
-            <option value="serif" ${settings.fontFamily === "serif" ? "selected" : ""}>바탕체 (명조 감성)</option>
-            <option value="sans" ${settings.fontFamily === "sans" ? "selected" : ""}>고딕체 (깔끔한 기본)</option>
-            <option value="hand" ${settings.fontFamily === "hand" ? "selected" : ""}>손글씨체 (부드러운 필기)</option>
+            ${FONT_OPTIONS.map(
+              (f) => `<option value="${f.id}" ${settings.fontFamily === f.id ? "selected" : ""}>${f.label}</option>`
+            ).join("")}
           </select>
         </div>
 
@@ -423,24 +622,37 @@ export function setup(ctx) {
           " />
         </div>
 
-        <!-- 색상 (대사 / 지문 분리) -->
+        <!-- 색상 (대사 / 지문 분리 — 커스텀 컬러피커 버튼) -->
         <div style="display:flex; flex-direction:column; gap:8px;">
           <span style="font-size:14px; font-weight:700; color:#fff;">색상</span>
           <div style="display:flex; gap:12px; align-items:center;">
-            <label style="flex:1; display:flex; align-items:center; gap:8px; background:#27272a; padding:8px 10px; border-radius:10px; cursor:pointer;">
+            <button id="scq-dialogue-btn" type="button" style="
+              flex:1; display:flex; align-items:center; gap:8px; background:#27272a; border:1px solid #3f3f46;
+              padding:9px 10px; border-radius:10px; cursor:pointer; color:#f4f4f5;
+            ">
               <span style="font-size:12px; color:#a1a1aa;">대사</span>
-              <input id="scq-dialogue-color" type="color" value="${settings.dialogueColor}" style="width:26px; height:26px; border:none; background:transparent; cursor:pointer;" />
+              <span id="scq-dialogue-dot" style="
+                width:22px; height:22px; border-radius:50%; background:${settings.dialogueColor};
+                border:1px solid rgba(255,255,255,0.3); display:inline-block;
+              "></span>
               <span id="scq-dialogue-hex" style="font-size:12px; color:#e4e4e7; font-family:monospace;">${settings.dialogueColor.toUpperCase()}</span>
-            </label>
-            <label style="flex:1; display:flex; align-items:center; gap:8px; background:#27272a; padding:8px 10px; border-radius:10px; cursor:pointer;">
+            </button>
+
+            <button id="scq-narration-btn" type="button" style="
+              flex:1; display:flex; align-items:center; gap:8px; background:#27272a; border:1px solid #3f3f46;
+              padding:9px 10px; border-radius:10px; cursor:pointer; color:#f4f4f5;
+            ">
               <span style="font-size:12px; color:#a1a1aa;">지문</span>
-              <input id="scq-narration-color" type="color" value="${settings.narrationColor}" style="width:26px; height:26px; border:none; background:transparent; cursor:pointer;" />
+              <span id="scq-narration-dot" style="
+                width:22px; height:22px; border-radius:50%; background:${settings.narrationColor};
+                border:1px solid rgba(255,255,255,0.3); display:inline-block;
+              "></span>
               <span id="scq-narration-hex" style="font-size:12px; color:#e4e4e7; font-family:monospace;">${settings.narrationColor.toUpperCase()}</span>
-            </label>
+            </button>
           </div>
         </div>
 
-        <!-- 추가 옵션 (문구 편집 / 출처 / 캐릭터명) -->
+        <!-- 추가 옵션 -->
         <details style="background:#27272a; border-radius:12px; padding:10px 12px;">
           <summary style="font-size:13px; font-weight:600; color:#e4e4e7; cursor:pointer; text-align:center;">
             추가 옵션 (문구·캐릭터명·출처 수정)
@@ -463,7 +675,7 @@ export function setup(ctx) {
           </div>
         </details>
 
-        <!-- 하단 취소 / 저장 버튼 -->
+        <!-- 하단 취소 / 저장 -->
         <div style="display:flex; gap:10px; margin-top:2px;">
           <button id="scq-cancel" type="button" style="
             flex:1; padding:13px 0; border-radius:12px; border:none;
@@ -484,14 +696,16 @@ export function setup(ctx) {
     const sourceEdit = modal.querySelector("#scq-source-edit");
     const charEdit = modal.querySelector("#scq-char-edit");
     const sizeBadge = modal.querySelector("#scq-size-badge");
+    const dDot = modal.querySelector("#scq-dialogue-dot");
     const dHex = modal.querySelector("#scq-dialogue-hex");
+    const nDot = modal.querySelector("#scq-narration-dot");
     const nHex = modal.querySelector("#scq-narration-hex");
     const saveBtn = modal.querySelector("#scq-save");
 
     textEdit.value = selectedText;
     let latestCanvas = null;
 
-    function refreshUI() {
+    async function refreshUI() {
       saveSettings(settings);
 
       modal.querySelectorAll(".scq-ratio-btn").forEach((btn) => {
@@ -507,8 +721,17 @@ export function setup(ctx) {
       });
 
       sizeBadge.textContent = fontSizeLabels[settings.fontSizeStep] || "보통";
+      dDot.style.background = settings.dialogueColor;
       dHex.textContent = settings.dialogueColor.toUpperCase();
+      nDot.style.background = settings.narrationColor;
       nHex.textContent = settings.narrationColor.toUpperCase();
+
+      // 웹폰트가 완전히 준비된 후 캔버스에 그리기
+      try {
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+      } catch (_) {}
 
       latestCanvas = renderCustomCard({
         text: currentText || "발췌할 문구를 입력해 주세요.",
@@ -520,7 +743,6 @@ export function setup(ctx) {
 
     refreshUI();
 
-    // 비율 선택
     modal.querySelectorAll(".scq-ratio-btn").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -529,7 +751,6 @@ export function setup(ctx) {
       });
     });
 
-    // 프리셋 배경 선택
     modal.querySelectorAll(".scq-preset-btn").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -539,14 +760,20 @@ export function setup(ctx) {
       });
     });
 
-    // 단색 배경 선택
-    modal.querySelector("#scq-bg-color").addEventListener("input", (e) => {
-      settings.bgType = "color";
-      settings.bgColor = e.target.value;
-      refreshUI();
+    // 배경 단색 선택 (인앱 커스텀 컬러피커 호출)
+    modal.querySelector("#scq-bg-color-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openInAppColorPicker({
+        title: "배경 단색 선택",
+        initialColor: settings.bgColor,
+        onSelect: (hex) => {
+          settings.bgType = "color";
+          settings.bgColor = hex;
+          refreshUI();
+        }
+      });
     });
 
-    // 갤러리 이미지 업로드
     modal.querySelector("#scq-bg-file").addEventListener("change", (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -563,7 +790,6 @@ export function setup(ctx) {
       reader.readAsDataURL(file);
     });
 
-    // 배경 보정 & 블러 토글
     modal.querySelector("#scq-dim-toggle").addEventListener("change", (e) => {
       settings.bgDim = e.target.checked;
       refreshUI();
@@ -573,27 +799,48 @@ export function setup(ctx) {
       refreshUI();
     });
 
-    // 폰트 & 글자 크기
     modal.querySelector("#scq-font-select").addEventListener("change", (e) => {
       settings.fontFamily = e.target.value;
-      refreshUI();
+      // 선택한 폰트 강제 프리로드
+      const found = FONT_OPTIONS.find((f) => f.id === settings.fontFamily);
+      if (found && document.fonts) {
+        document.fonts.load(`500 28px ${found.css}`).finally(() => refreshUI());
+      } else {
+        refreshUI();
+      }
     });
+
     modal.querySelector("#scq-size-range").addEventListener("input", (e) => {
       settings.fontSizeStep = parseInt(e.target.value, 10) || 2;
       refreshUI();
     });
 
-    // 대사/지문 색상
-    modal.querySelector("#scq-dialogue-color").addEventListener("input", (e) => {
-      settings.dialogueColor = e.target.value;
-      refreshUI();
-    });
-    modal.querySelector("#scq-narration-color").addEventListener("input", (e) => {
-      settings.narrationColor = e.target.value;
-      refreshUI();
+    // 대사 색상 선택 (인앱 커스텀 컬러피커 호출)
+    modal.querySelector("#scq-dialogue-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openInAppColorPicker({
+        title: "대사 색상 선택",
+        initialColor: settings.dialogueColor,
+        onSelect: (hex) => {
+          settings.dialogueColor = hex;
+          refreshUI();
+        }
+      });
     });
 
-    // 추가 옵션 텍스트 수정
+    // 지문 색상 선택 (인앱 커스텀 컬러피커 호출)
+    modal.querySelector("#scq-narration-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openInAppColorPicker({
+        title: "지문 색상 선택",
+        initialColor: settings.narrationColor,
+        onSelect: (hex) => {
+          settings.narrationColor = hex;
+          refreshUI();
+        }
+      });
+    });
+
     textEdit.addEventListener("input", (e) => {
       currentText = e.target.value;
       refreshUI();
@@ -607,7 +854,6 @@ export function setup(ctx) {
       refreshUI();
     });
 
-    // 설정 초기화
     modal.querySelector("#scq-reset").addEventListener("click", (e) => {
       e.stopPropagation();
       uploadedBgImage = null;
@@ -616,13 +862,10 @@ export function setup(ctx) {
       modal.querySelector("#scq-blur-toggle").checked = settings.textBlur;
       modal.querySelector("#scq-font-select").value = settings.fontFamily;
       modal.querySelector("#scq-size-range").value = settings.fontSizeStep;
-      modal.querySelector("#scq-dialogue-color").value = settings.dialogueColor;
-      modal.querySelector("#scq-narration-color").value = settings.narrationColor;
       sourceEdit.value = settings.sourceLabel;
       refreshUI();
     });
 
-    // 이미지 저장
     saveBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       if (!latestCanvas) return;
@@ -670,7 +913,6 @@ export function setup(ctx) {
     });
   }
 
-  // 채팅방 상단 헤더에서 정확한 캐릭터 이름 추출
   function detectCharacterNameFromRoom() {
     try {
       const visibleTexts = Array.from(document.querySelectorAll("header *, nav *, div, span, h1, h2, h3, p")).filter((el) => {
@@ -711,7 +953,6 @@ export function setup(ctx) {
     return "";
   }
 
-  // 기존 '” 발췌' 버튼 옆에 나란히 배치되는 '✨ 커스텀 발췌' 플로팅 버튼
   let customFloatBtn = null;
   let lastSelectedText = "";
   let lastCharName = "";
@@ -733,18 +974,16 @@ export function setup(ctx) {
     btn.type = "button";
     btn.textContent = "✨ 커스텀 발췌";
 
-    // 기존 '” 발췌' 버튼이 있으면 그 바로 오른쪽에 배치, 없으면 단독 중앙 배치
     const existingBasicBtn = document.getElementById("spindle-drag-quote-btn");
     const topPos = Math.max(12, rect.top - 46);
     let leftPos = Math.min(
       window.innerWidth - 135,
-      Math.max(12, rect.left + rect.width / 2 + 46)
+      Math.max(12, rect.left + rect.width / 2 - 60)
     );
 
     if (existingBasicBtn) {
       const bRect = existingBasicBtn.getBoundingClientRect();
       if (bRect.width > 0) {
-        // 기존 버튼을 살짝 왼쪽으로 당겨 나란히 정렬
         const totalW = bRect.width + 124 + 8;
         const groupStart = Math.min(
           window.innerWidth - totalW - 10,
@@ -753,11 +992,6 @@ export function setup(ctx) {
         existingBasicBtn.style.left = `${groupStart}px`;
         leftPos = groupStart + bRect.width + 8;
       }
-    } else {
-      leftPos = Math.min(
-        window.innerWidth - 135,
-        Math.max(12, rect.left + rect.width / 2 - 60)
-      );
     }
 
     btn.setAttribute(
