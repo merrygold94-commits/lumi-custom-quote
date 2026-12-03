@@ -286,7 +286,6 @@ export function setup(ctx) {
     return 0.299 * r + 0.587 * g + 0.114 * b < 140;
   }
 
-  // HSV(색조, 채도, 값/밝기) <-> HEX 변환 유틸리티
   function hexToHsv(hex) {
     const clean = (hex || "#FFFFFF").replace("#", "");
     const r = (parseInt(clean.slice(0, 2), 16) || 0) / 255;
@@ -341,7 +340,6 @@ export function setup(ctx) {
     return `#${toHex(r1)}${toHex(g1)}${toHex(b1)}`;
   }
 
-  // 색조 · 채도 · 값(밝기) 슬라이더 + 나만의 색상 추가/삭제 기능이 포함된 컬러피커
   function openHsvColorPicker({ title, initialColor, onSelect }) {
     const existing = document.getElementById("scq-color-popup");
     if (existing) existing.remove();
@@ -439,9 +437,9 @@ export function setup(ctx) {
         <!-- 저장된 나만의 색상 + 기본 추천 팔레트 -->
         <div style="display:flex; flex-direction:column; gap:6px;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:12px; font-weight:700; color:#4b5563;">팔레트 (추가한 색은 길게 눌러 삭제)</span>
+            <span style="font-size:12px; font-weight:700; color:#4b5563;">팔레트 (추가한 색은 × 또는 길게 눌러 삭제)</span>
           </div>
-          <div id="scq-swatch-grid" style="display:grid; grid-template-columns:repeat(6, 1fr); gap:7px;"></div>
+          <div id="scq-swatch-grid" style="display:grid; grid-template-columns:repeat(6, 1fr); gap:8px;"></div>
         </div>
 
         <!-- 하단 취소 / 설정 -->
@@ -471,31 +469,80 @@ export function setup(ctx) {
 
     function renderSwatches() {
       swatchGrid.innerHTML = "";
-      // 1. 사용자가 직접 추가한 색상 먼저 표시
+      // 1. 사용자가 직접 추가한 색상 (우측 상단 × 버튼 + 모바일 롱프레스 삭제 지원)
       customSwatches.forEach((hex, idx) => {
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "position:relative; width:100%; aspect-ratio:1/1;";
+
         const btn = document.createElement("button");
         btn.type = "button";
         btn.title = `${hex} (길게 눌러 삭제)`;
         btn.style.cssText = `
-          position:relative; width:100%; aspect-ratio:1/1; border-radius:8px;
+          width:100%; height:100%; border-radius:8px;
           background:${hex}; border:2px solid #3b82f6; cursor:pointer;
+          user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
         `;
+
+        const delBadge = document.createElement("button");
+        delBadge.type = "button";
+        delBadge.textContent = "×";
+        delBadge.title = "색상 삭제";
+        delBadge.style.cssText = `
+          position:absolute; top:-5px; right:-5px; width:17px; height:17px;
+          border-radius:50%; border:1px solid #fff; background:#111827; color:#fff;
+          font-size:11px; font-weight:700; line-height:14px; text-align:center;
+          padding:0; cursor:pointer; z-index:2; box-shadow:0 1px 3px rgba(0,0,0,0.4);
+        `;
+
+        const removeThisSwatch = () => {
+          customSwatches.splice(idx, 1);
+          saveCustomSwatches(customSwatches);
+          renderSwatches();
+        };
+
+        delBadge.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          removeThisSwatch();
+        });
+
+        let pressTimer = null;
+        let longPressed = false;
+
+        const startPress = () => {
+          longPressed = false;
+          clearTimeout(pressTimer);
+          pressTimer = setTimeout(() => {
+            longPressed = true;
+            removeThisSwatch();
+          }, 500);
+        };
+
+        const cancelPress = () => {
+          clearTimeout(pressTimer);
+        };
+
+        btn.addEventListener("touchstart", startPress, { passive: true });
+        btn.addEventListener("touchend", cancelPress);
+        btn.addEventListener("touchcancel", cancelPress);
+        btn.addEventListener("mousedown", startPress);
+        btn.addEventListener("mouseup", cancelPress);
+        btn.addEventListener("mouseleave", cancelPress);
+        btn.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        });
+
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
+          if (longPressed) return;
           hsv = hexToHsv(hex);
           syncUI();
         });
-        let pressTimer = null;
-        btn.addEventListener("pointerdown", () => {
-          pressTimer = setTimeout(() => {
-            customSwatches.splice(idx, 1);
-            saveCustomSwatches(customSwatches);
-            renderSwatches();
-          }, 550);
-        });
-        btn.addEventListener("pointerup", () => clearTimeout(pressTimer));
-        btn.addEventListener("pointerleave", () => clearTimeout(pressTimer));
-        swatchGrid.appendChild(btn);
+
+        wrap.appendChild(btn);
+        wrap.appendChild(delBadge);
+        swatchGrid.appendChild(wrap);
       });
 
       // 2. 기본 추천 색상 표시
@@ -541,7 +588,6 @@ export function setup(ctx) {
 
     hInput.addEventListener("input", () => {
       hsv.h = parseInt(hInput.value, 10);
-      // 색조만 움직였는데 밝기/채도가 0이라 색이 안 보이면 자동으로 85%로 올려줌
       if (hsv.v === 0) hsv.v = 85;
       if (hsv.s === 0) hsv.s = 80;
       syncUI();
