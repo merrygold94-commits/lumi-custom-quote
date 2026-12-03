@@ -86,7 +86,7 @@ export function setup(ctx) {
   function getFontCss(fontId, sizePx) {
     const found = FONT_OPTIONS.find((f) => f.id === fontId) || FONT_OPTIONS[0];
     const adjustedSize = fontId === "nanum_pen" || fontId === "gamja_flower" ? Math.round(sizePx * 1.24) : sizePx;
-    return `500 ${adjustedSize}px${found.css}`;
+    return `500 ${adjustedSize}px ${found.css}`;
   }
 
   function parseStyledLines(ctx, text, maxWidth) {
@@ -522,15 +522,55 @@ export function setup(ctx) {
       const satEndColor = hsvToHex(hsv.h, 100, hsv.v);
       const satStartColor = hsvToHex(hsv.h, 0, hsv.v);
 
-      sInput.style.background = `linear-gradient(to right, ${satStartColor} 0\%,${satEndColor} 100%)`;
+      sInput.style.background = `linear-gradient(to right, ${satStartColor} 0%, ${satEndColor} 100%)`;
       vInput.style.background = `linear-gradient(to right, #000000 0%, ${pureHueColor} 100%)`;
 
       hInput.value = hsv.h;
       sInput.value = hsv.s;
       vInput.value = hsv.v;
-      hVal.textContent = `${hsv.h}°`; sVal.textContent = `${hsv.s}%`;
-      vVal.textContent = `${hsv.v}\%`;  preview.style.background = currentHex; hexInput.value = currentHex; }  renderSwatches(); syncUI();  hInput.addEventListener("input", () => { hsv.h = parseInt(hInput.value, 10); // 색조만 움직였는데 밝기/채도가 0이라 색이 안 보이면 자동으로 85\%로 올려줌 if (hsv.v === 0) hsv.v = 85; if (hsv.s === 0) hsv.s = 80; syncUI(); });  sInput.addEventListener("input", () => { hsv.s = parseInt(sInput.value, 10); if (hsv.v === 0) hsv.v = 85; syncUI(); });  vInput.addEventListener("input", () => { hsv.v = parseInt(vInput.value, 10); syncUI(); });  hexInput.addEventListener("input", () => { let val = hexInput.value.trim(); if (!val.startsWith("#")) val = "#" + val; if (/^#[0-9A-Fa-f]{6}$/.test(val)) { hsv = hexToHsv(val); currentHex = val.toUpperCase(); preview.style.background = currentHex; hInput.value = hsv.h; sInput.value = hsv.s; vInput.value = hsv.v; hVal.textContent = `${hsv.h}°`;
-        sVal.textContent = `${hsv.s}\%`; vVal.textContent = `${hsv.v}%`;
+      hVal.textContent = `${hsv.h}°`;
+      sVal.textContent = `${hsv.s}%`;
+      vVal.textContent = `${hsv.v}%`;
+
+      preview.style.background = currentHex;
+      hexInput.value = currentHex;
+    }
+
+    renderSwatches();
+    syncUI();
+
+    hInput.addEventListener("input", () => {
+      hsv.h = parseInt(hInput.value, 10);
+      // 색조만 움직였는데 밝기/채도가 0이라 색이 안 보이면 자동으로 85%로 올려줌
+      if (hsv.v === 0) hsv.v = 85;
+      if (hsv.s === 0) hsv.s = 80;
+      syncUI();
+    });
+
+    sInput.addEventListener("input", () => {
+      hsv.s = parseInt(sInput.value, 10);
+      if (hsv.v === 0) hsv.v = 85;
+      syncUI();
+    });
+
+    vInput.addEventListener("input", () => {
+      hsv.v = parseInt(vInput.value, 10);
+      syncUI();
+    });
+
+    hexInput.addEventListener("input", () => {
+      let val = hexInput.value.trim();
+      if (!val.startsWith("#")) val = "#" + val;
+      if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+        hsv = hexToHsv(val);
+        currentHex = val.toUpperCase();
+        preview.style.background = currentHex;
+        hInput.value = hsv.h;
+        sInput.value = hsv.s;
+        vInput.value = hsv.v;
+        hVal.textContent = `${hsv.h}°`;
+        sVal.textContent = `${hsv.s}%`;
+        vVal.textContent = `${hsv.v}%`;
       }
     });
 
@@ -695,4 +735,485 @@ export function setup(ctx) {
         <div style="display:flex; flex-direction:column; gap:12px;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <span style="font-size:14px; font-weight:600; color:#f3f4f6;">배경 보정</span>
-            <input id="scq-dim-toggle" type="checkbox" ${settings.bgDim ?
+            <input id="scq-dim-toggle" type="checkbox" ${settings.bgDim ? "checked" : ""} style="width:20px; height:20px; accent-color:#ec4899; cursor:pointer;" />
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:14px; font-weight:600; color:#f3f4f6;">글자 주변 블러</span>
+            <input id="scq-blur-toggle" type="checkbox" ${settings.textBlur ? "checked" : ""} style="width:20px; height:20px; accent-color:#ec4899; cursor:pointer;" />
+          </div>
+        </div>
+
+        <!-- 폰트 -->
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <span style="font-size:14px; font-weight:700; color:#fff;">폰트</span>
+          <select id="scq-font-select" style="
+            width:100%; background:#27272a; border:1px solid #3f3f46; border-radius:10px;
+            padding:11px 12px; color:#f4f4f5; font-size:14px; outline:none;
+          ">
+            ${FONT_OPTIONS.map(
+              (f) => `<option value="${f.id}" ${settings.fontFamily === f.id ? "selected" : ""}>${f.label}</option>`
+            ).join("")}
+          </select>
+        </div>
+
+        <!-- 글자 크기 슬라이더 -->
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:14px; font-weight:700; color:#fff;">글자 크기</span>
+            <span id="scq-size-badge" style="
+              background:#27272a; border-radius:8px; padding:4px 10px; font-size:12px; color:#e4e4e7;
+            ">${fontSizeLabels[settings.fontSizeStep] || "보통"}</span>
+          </div>
+          <input id="scq-size-range" type="range" min="1" max="4" step="1" value="${settings.fontSizeStep}" style="
+            width:100%; accent-color:#f43f5e; cursor:pointer;
+          " />
+        </div>
+
+        <!-- 색상 (대사 / 지문 분리) -->
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <span style="font-size:14px; font-weight:700; color:#fff;">색상</span>
+          <div style="display:flex; gap:12px; align-items:center;">
+            <button id="scq-dialogue-btn" type="button" style="
+              flex:1; display:flex; align-items:center; gap:8px; background:#27272a; border:1px solid #3f3f46;
+              padding:9px 10px; border-radius:10px; cursor:pointer; color:#f4f4f5;
+            ">
+              <span style="font-size:12px; color:#a1a1aa;">대사</span>
+              <span id="scq-dialogue-dot" style="
+                width:22px; height:22px; border-radius:50%; background:${settings.dialogueColor};
+                border:1px solid rgba(255,255,255,0.3); display:inline-block;
+              "></span>
+              <span id="scq-dialogue-hex" style="font-size:12px; color:#e4e4e7; font-family:monospace;">${settings.dialogueColor.toUpperCase()}</span>
+            </button>
+
+            <button id="scq-narration-btn" type="button" style="
+              flex:1; display:flex; align-items:center; gap:8px; background:#27272a; border:1px solid #3f3f46;
+              padding:9px 10px; border-radius:10px; cursor:pointer; color:#f4f4f5;
+            ">
+              <span style="font-size:12px; color:#a1a1aa;">지문</span>
+              <span id="scq-narration-dot" style="
+                width:22px; height:22px; border-radius:50%; background:${settings.narrationColor};
+                border:1px solid rgba(255,255,255,0.3); display:inline-block;
+              "></span>
+              <span id="scq-narration-hex" style="font-size:12px; color:#e4e4e7; font-family:monospace;">${settings.narrationColor.toUpperCase()}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 추가 옵션 -->
+        <details style="background:#27272a; border-radius:12px; padding:10px 12px;">
+          <summary style="font-size:13px; font-weight:600; color:#e4e4e7; cursor:pointer; text-align:center;">
+            추가 옵션 (문구·캐릭터명·출처 수정)
+          </summary>
+          <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
+            <textarea id="scq-text-edit" rows="3" style="
+              width:100%; box-sizing:border-box; background:#18181b; border:1px solid #3f3f46;
+              border-radius:8px; padding:8px; color:#f4f4f5; font-size:12px; line-height:1.5; font-family:inherit;
+            "></textarea>
+            <div style="display:flex; gap:8px;">
+              <input id="scq-source-edit" type="text" placeholder="상단 출처" value="${settings.sourceLabel}" style="
+                flex:1; min-width:0; box-sizing:border-box; background:#18181b; border:1px solid #3f3f46;
+                border-radius:8px; padding:7px 9px; color:#e4e4e7; font-size:12px;
+              " />
+              <input id="scq-char-edit" type="text" placeholder="캐릭터 이름" value="${currentChar}" style="
+                flex:1; min-width:0; box-sizing:border-box; background:#18181b; border:1px solid #3f3f46;
+                border-radius:8px; padding:7px 9px; color:#e4e4e7; font-size:12px;
+              " />
+            </div>
+          </div>
+        </details>
+
+        <!-- 하단 취소 / 저장 -->
+        <div style="display:flex; gap:10px; margin-top:2px;">
+          <button id="scq-cancel" type="button" style="
+            flex:1; padding:13px 0; border-radius:12px; border:none;
+            background:#3f3f46; color:#ffffff; font-size:14px; font-weight:700; cursor:pointer;
+          ">취소</button>
+          <button id="scq-save" type="button" style="
+            flex:1; padding:13px 0; border-radius:12px; border:none;
+            background:#e11d48; color:#ffffff; font-size:14px; font-weight:700; cursor:pointer;
+          ">저장</button>
+        </div>
+      </div>
+    `;
+
+    document.documentElement.appendChild(modal);
+
+    const previewImg = modal.querySelector("#scq-preview-img");
+    const textEdit = modal.querySelector("#scq-text-edit");
+    const sourceEdit = modal.querySelector("#scq-source-edit");
+    const charEdit = modal.querySelector("#scq-char-edit");
+    const sizeBadge = modal.querySelector("#scq-size-badge");
+    const dDot = modal.querySelector("#scq-dialogue-dot");
+    const dHex = modal.querySelector("#scq-dialogue-hex");
+    const nDot = modal.querySelector("#scq-narration-dot");
+    const nHex = modal.querySelector("#scq-narration-hex");
+    const saveBtn = modal.querySelector("#scq-save");
+
+    textEdit.value = selectedText;
+    let latestCanvas = null;
+
+    async function refreshUI() {
+      saveSettings(settings);
+
+      modal.querySelectorAll(".scq-ratio-btn").forEach((btn) => {
+        const active = btn.dataset.ratio === settings.ratio;
+        btn.style.background = active ? "#ffffff" : "transparent";
+        btn.style.color = active ? "#111827" : "#d4d4d8";
+        btn.style.borderColor = active ? "#ffffff" : "#3f3f46";
+      });
+
+      modal.querySelectorAll(".scq-preset-btn").forEach((btn) => {
+        const active = settings.bgType === "preset" && btn.dataset.preset === settings.bgPreset;
+        btn.style.borderColor = active ? "#ffffff" : "transparent";
+      });
+
+      sizeBadge.textContent = fontSizeLabels[settings.fontSizeStep] || "보통";
+      dDot.style.background = settings.dialogueColor;
+      dHex.textContent = settings.dialogueColor.toUpperCase();
+      nDot.style.background = settings.narrationColor;
+      nHex.textContent = settings.narrationColor.toUpperCase();
+
+      try {
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+      } catch (_) {}
+
+      latestCanvas = renderCustomCard({
+        text: currentText || "발췌할 문구를 입력해 주세요.",
+        charName: currentChar,
+        settings
+      });
+      previewImg.src = latestCanvas.toDataURL("image/png");
+    }
+
+    refreshUI();
+
+    modal.querySelectorAll(".scq-ratio-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        settings.ratio = btn.dataset.ratio;
+        refreshUI();
+      });
+    });
+
+    modal.querySelectorAll(".scq-preset-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        settings.bgType = "preset";
+        settings.bgPreset = btn.dataset.preset;
+        refreshUI();
+      });
+    });
+
+    modal.querySelector("#scq-bg-color-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openHsvColorPicker({
+        title: "배경 단색 선택",
+        initialColor: settings.bgColor,
+        onSelect: (hex) => {
+          settings.bgType = "color";
+          settings.bgColor = hex;
+          refreshUI();
+        }
+      });
+    });
+
+    modal.querySelector("#scq-bg-file").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          uploadedBgImage = img;
+          settings.bgType = "image";
+          refreshUI();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    modal.querySelector("#scq-dim-toggle").addEventListener("change", (e) => {
+      settings.bgDim = e.target.checked;
+      refreshUI();
+    });
+    modal.querySelector("#scq-blur-toggle").addEventListener("change", (e) => {
+      settings.textBlur = e.target.checked;
+      refreshUI();
+    });
+
+    modal.querySelector("#scq-font-select").addEventListener("change", (e) => {
+      settings.fontFamily = e.target.value;
+      const found = FONT_OPTIONS.find((f) => f.id === settings.fontFamily);
+      if (found && document.fonts) {
+        document.fonts.load(`500 28px ${found.css}`).finally(() => refreshUI());
+      } else {
+        refreshUI();
+      }
+    });
+
+    modal.querySelector("#scq-size-range").addEventListener("input", (e) => {
+      settings.fontSizeStep = parseInt(e.target.value, 10) || 2;
+      refreshUI();
+    });
+
+    modal.querySelector("#scq-dialogue-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openHsvColorPicker({
+        title: "대사 색상 선택",
+        initialColor: settings.dialogueColor,
+        onSelect: (hex) => {
+          settings.dialogueColor = hex;
+          refreshUI();
+        }
+      });
+    });
+
+    modal.querySelector("#scq-narration-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openHsvColorPicker({
+        title: "지문 색상 선택",
+        initialColor: settings.narrationColor,
+        onSelect: (hex) => {
+          settings.narrationColor = hex;
+          refreshUI();
+        }
+      });
+    });
+
+    textEdit.addEventListener("input", (e) => {
+      currentText = e.target.value;
+      refreshUI();
+    });
+    sourceEdit.addEventListener("input", (e) => {
+      settings.sourceLabel = e.target.value;
+      refreshUI();
+    });
+    charEdit.addEventListener("input", (e) => {
+      currentChar = e.target.value;
+      refreshUI();
+    });
+
+    modal.querySelector("#scq-reset").addEventListener("click", (e) => {
+      e.stopPropagation();
+      uploadedBgImage = null;
+      settings = { ...DEFAULT_SETTINGS };
+      modal.querySelector("#scq-dim-toggle").checked = settings.bgDim;
+      modal.querySelector("#scq-blur-toggle").checked = settings.textBlur;
+      modal.querySelector("#scq-font-select").value = settings.fontFamily;
+      modal.querySelector("#scq-size-range").value = settings.fontSizeStep;
+      sourceEdit.value = settings.sourceLabel;
+      refreshUI();
+    });
+
+    saveBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!latestCanvas) return;
+      const link = document.createElement("a");
+      link.download = `custom_quote_${currentChar || "card"}_${Date.now()}.png`;
+      link.href = latestCanvas.toDataURL("image/png");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      saveBtn.textContent = "저장 완료!";
+      setTimeout(() => {
+        saveBtn.textContent = "저장";
+      }, 1400);
+    });
+
+    const blockEvent = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    };
+
+    ["scq-close", "scq-cancel"].forEach((id) => {
+      const btn = modal.querySelector(`#${id}`);
+      ["pointerdown", "touchstart", "touchend", "click"].forEach((evtName) => {
+        btn.addEventListener(evtName, (e) => {
+          blockEvent(e);
+          if (Date.now() - openedAt < 350) return;
+          if (evtName === "click" || evtName === "touchend") {
+            safeCloseModal(modal);
+          }
+        });
+      });
+    });
+
+    modal.addEventListener("click", (e) => {
+      if (Date.now() - openedAt < 350) {
+        blockEvent(e);
+        return;
+      }
+      if (e.target === modal) {
+        blockEvent(e);
+        safeCloseModal(modal);
+      }
+    });
+  }
+
+  function detectCharacterNameFromRoom() {
+    try {
+      const visibleTexts = Array.from(document.querySelectorAll("header *, nav *, div, span, h1, h2, h3, p")).filter((el) => {
+        if (el.children.length > 0) return false;
+        const style = window.getComputedStyle(el);
+        if (style.display === "none" || style.visibility === "hidden" || parseFloat(style.opacity) === 0) {
+          return false;
+        }
+        const rect = el.getBoundingClientRect();
+        return (
+          rect.width > 0 &&
+          rect.height > 0 &&
+          rect.top >= 4 &&
+          rect.top <= 68 &&
+          rect.left >= 40 &&
+          rect.left <= window.innerWidth * 0.68
+        );
+      });
+
+      const blacklisted = /^(자료|메뉴|설정|채팅|목록|검색|프로필|추론|프리셋|연결|탐색기|weaver|loom|lumiverse|openrouter|gemini|claude|gpt)$/i;
+
+      for (const el of visibleTexts) {
+        const txt = (el.textContent || "").trim();
+        if (!txt || txt.length > 20 || blacklisted.test(txt)) continue;
+        const parentText = (el.parentElement?.parentElement?.innerText || "").trim();
+        if (parentText.includes("·") || /gemini|claude|gpt|argon|flash|carbon/i.test(parentText)) {
+          return txt;
+        }
+      }
+
+      if (document.title) {
+        const titlePart = document.title.split(/[-|·]/)[0].trim();
+        if (titlePart && titlePart.length <= 20 && !blacklisted.test(titlePart)) {
+          return titlePart;
+        }
+      }
+    } catch (_) {}
+    return "";
+  }
+
+  let customFloatBtn = null;
+  let lastSelectedText = "";
+  let lastCharName = "";
+
+  function hideCustomFloatingButton() {
+    if (customFloatBtn) {
+      customFloatBtn.remove();
+      customFloatBtn = null;
+    }
+  }
+
+  function showCustomFloatingButton(rect, selectedText, charName) {
+    hideCustomFloatingButton();
+    lastSelectedText = selectedText;
+    lastCharName = charName;
+
+    const btn = document.createElement("button");
+    btn.id = "spindle-custom-drag-quote-btn";
+    btn.type = "button";
+    btn.textContent = "✨ 커스텀 발췌";
+
+    const existingBasicBtn = document.getElementById("spindle-drag-quote-btn");
+    const topPos = Math.max(12, rect.top - 46);
+    let leftPos = Math.min(
+      window.innerWidth - 135,
+      Math.max(12, rect.left + rect.width / 2 - 60)
+    );
+
+    if (existingBasicBtn) {
+      const bRect = existingBasicBtn.getBoundingClientRect();
+      if (bRect.width > 0) {
+        const totalW = bRect.width + 124 + 8;
+        const groupStart = Math.min(
+          window.innerWidth - totalW - 10,
+          Math.max(10, rect.left + rect.width / 2 - totalW / 2)
+        );
+        existingBasicBtn.style.left = `${groupStart}px`;
+        leftPos = groupStart + bRect.width + 8;
+      }
+    }
+
+    btn.setAttribute(
+      "style",
+      [
+        "position: fixed !important",
+        `top: ${topPos}px !important`,
+        `left: ${leftPos}px !important`,
+        "z-index: 2147483646 !important",
+        "background: #e11d48 !important",
+        "color: #ffffff !important",
+        "border: 1px solid rgba(255,255,255,0.28) !important",
+        "border-radius: 999px !important",
+        "padding: 7px 13px !important",
+        "font-size: 13px !important",
+        "font-weight: 700 !important",
+        "box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5) !important",
+        "cursor: pointer !important",
+        "pointer-events: auto !important",
+        "user-select: none !important",
+        "-webkit-user-select: none !important"
+      ].join(";")
+    );
+
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      const textToUse = lastSelectedText;
+      const charToUse = lastCharName;
+      hideCustomFloatingButton();
+      const basicBtn = document.getElementById("spindle-drag-quote-btn");
+      if (basicBtn) basicBtn.remove();
+      try {
+        window.getSelection()?.removeAllRanges();
+      } catch (_) {}
+      openCustomQuoteModal(textToUse, charToUse);
+    });
+
+    document.documentElement.appendChild(btn);
+    customFloatBtn = btn;
+  }
+
+  let selTimer = null;
+  function handleSelectionChange() {
+    clearTimeout(selTimer);
+    selTimer = setTimeout(() => {
+      if (
+        document.getElementById("spindle-custom-quote-modal") ||
+        document.getElementById("spindle-quote-modal")
+      ) {
+        hideCustomFloatingButton();
+        return;
+      }
+
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+        hideCustomFloatingButton();
+        return;
+      }
+
+      const text = sel.toString().trim();
+      if (!text || text.length < 2) {
+        hideCustomFloatingButton();
+        return;
+      }
+
+      const range = sel.getRangeAt(0);
+      const rect = range.getBoundingClientRect();
+      if (!rect || (rect.width === 0 && rect.height === 0)) {
+        hideCustomFloatingButton();
+        return;
+      }
+
+      const charName = detectCharacterNameFromRoom();
+      showCustomFloatingButton(rect, text, charName);
+    }, 210);
+  }
+
+  document.addEventListener("selectionchange", handleSelectionChange);
+  document.addEventListener("touchend", handleSelectionChange, { passive: true });
+  document.addEventListener("mouseup", handleSelectionChange, { passive: true });
+}
